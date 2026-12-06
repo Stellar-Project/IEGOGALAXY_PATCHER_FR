@@ -10,6 +10,7 @@ Pour chaque version de patch :
 patch_bigbang_fr.zip
 patch_supernova_fr.zip
 manifest.json
+sha256sums.txt
 ```
 
 Le manifeste est généré localement avec :

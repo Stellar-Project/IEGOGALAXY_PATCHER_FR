@@ -36,7 +36,7 @@ Les paramètres sont conservés dans le dossier de configuration utilisateur du 
 
 ## État et limites
 
-- Les URL par défaut reprennent celles publiées sur le site. Les SHA-256 n’y sont pas publiés pour le moment et doivent être renseignés manuellement.
+- Les URL par défaut reprennent celles publiées sur le site. Les SHA-256 sont publiés dans `https://download.iegogalaxy.fr/latest/patch/manifest.json` et `sha256sums.txt`.
 - Le catalogue distant des versions, sa signature Ed25519 et l’auto-update du patcher ne sont pas encore intégrés.
 - Les chemins Citra/Azahar sont des propositions selon le système ; vérifie-les avant la première installation.
 - La sortie du programme est native à l’OS hôte. Les formats d’installation, signatures et notarisation des releases seront ajoutés ensuite.
