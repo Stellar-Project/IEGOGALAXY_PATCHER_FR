@@ -1,10 +1,16 @@
 use eframe::egui;
 
+use crate::config::ThemeMode;
+
 use super::{PatcherApp, components};
 
 impl PatcherApp {
     pub(super) fn draw_settings(&mut self, ui: &mut egui::Ui) {
-        let previous_settings = (self.timeout_seconds, self.backup_retention_count);
+        let previous_settings = (
+            self.timeout_seconds,
+            self.backup_retention_count,
+            self.theme_mode,
+        );
         ui.heading("Paramètres");
         components::muted(ui, "Délais réseau, sauvegardes et journaux.");
         ui.add_space(16.0);
@@ -55,9 +61,28 @@ impl PatcherApp {
                 "La sauvegarde la plus récente est gardée après une mise à jour.",
             );
         });
-        if previous_settings != (self.timeout_seconds, self.backup_retention_count) {
-            self.persist_settings();
-        }
+        ui.add_space(14.0);
+        components::section_title(ui, "Apparence");
+        components::group(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Thème");
+                egui::ComboBox::from_id_salt("theme_mode")
+                    .selected_text(match self.theme_mode {
+                        ThemeMode::System => "Système",
+                        ThemeMode::Dark => "Sombre",
+                        ThemeMode::Light => "Clair",
+                    })
+                    .show_ui(ui, |ui| {
+                        for (mode, label) in [
+                            (ThemeMode::System, "Système"),
+                            (ThemeMode::Dark, "Sombre"),
+                            (ThemeMode::Light, "Clair"),
+                        ] {
+                            ui.selectable_value(&mut self.theme_mode, mode, label);
+                        }
+                    });
+            });
+        });
 
         ui.add_space(14.0);
         components::section_title(ui, "Journaux");
@@ -67,6 +92,16 @@ impl PatcherApp {
                 self.open_log_folder();
             }
         });
+
+        if previous_settings
+            != (
+                self.timeout_seconds,
+                self.backup_retention_count,
+                self.theme_mode,
+            )
+        {
+            self.persist_settings();
+        }
     }
 }
 

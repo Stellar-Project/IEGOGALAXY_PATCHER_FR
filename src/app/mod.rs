@@ -20,7 +20,7 @@ use eframe::egui::{self, RichText, Vec2};
 use jiff::Zoned;
 
 use crate::{
-    config::{self, AppSettings},
+    config::{self, AppSettings, ThemeMode},
     installer::{self, InstallLayout, InstallPhase, InstallProgress, InstallSpec},
     logging, manifest,
 };
@@ -141,6 +141,7 @@ pub(crate) struct PatcherApp {
     pub(super) destination: String,
     pub(super) timeout_seconds: u64,
     pub(super) backup_retention_count: usize,
+    pub(super) theme_mode: ThemeMode,
     pub(super) status: String,
     pub(super) progress: f32,
     pub(super) current_phase: Option<InstallPhase>,
@@ -162,7 +163,6 @@ pub(crate) struct PatcherApp {
 
 impl PatcherApp {
     pub(crate) fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        cc.egui_ctx.set_visuals(egui::Visuals::dark());
         let settings = config::load();
         let game = if settings.game == "supernova" {
             Game::Supernova
@@ -204,6 +204,7 @@ impl PatcherApp {
             destination: settings.destination,
             timeout_seconds,
             backup_retention_count,
+            theme_mode: ThemeMode::from_key(&settings.theme_mode),
             status: "Prêt".to_owned(),
             progress: 0.0,
             current_phase: None,
@@ -223,6 +224,7 @@ impl PatcherApp {
             log_lines: VecDeque::new(),
         };
         app.push_log("Patcher démarré.");
+        apply_theme(&cc.egui_ctx, app.theme_mode);
         app.request_manifest();
         app
     }
@@ -274,6 +276,7 @@ impl PatcherApp {
             destination_kind: self.destination_kind.setting_key().to_owned(),
             timeout_seconds: self.timeout_seconds,
             backup_retention_count: self.backup_retention_count,
+            theme_mode: self.theme_mode.key().to_owned(),
         });
     }
 
@@ -625,6 +628,7 @@ impl eframe::App for PatcherApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.update_worker();
         self.update_manifest();
+        apply_theme(ctx, self.theme_mode);
         if self.is_busy {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
@@ -635,6 +639,58 @@ impl eframe::App for PatcherApp {
             Page::About => self.draw_about(ui),
         });
         self.confirm_dialogs(ctx);
+    }
+}
+
+fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
+    let dark = match mode {
+        ThemeMode::Dark => true,
+        ThemeMode::Light => false,
+        ThemeMode::System => system_prefers_dark(),
+    };
+    ctx.set_visuals(if dark {
+        egui::Visuals::dark()
+    } else {
+        egui::Visuals::light()
+    });
+}
+
+fn system_prefers_dark() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                "(Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize').AppsUseLightTheme",
+            ])
+            .output()
+            .ok()
+            .and_then(|output| String::from_utf8(output.stdout).ok())
+            .map(|value| value.trim() == "0")
+            .unwrap_or(true)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("defaults")
+            .args(["read", "-g", "AppleInterfaceStyle"])
+            .output()
+            .ok()
+            .map(|output| {
+                String::from_utf8_lossy(&output.stdout)
+                    .trim()
+                    .eq_ignore_ascii_case("dark")
+            })
+            .unwrap_or(true)
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if let Ok(theme) = std::env::var("GTK_THEME") {
+            return theme.to_ascii_lowercase().contains("dark");
+        }
+        std::env::var("COLORFGBG")
+            .map(|value| value.rsplit(';').next() == Some("0"))
+            .unwrap_or(true)
     }
 }
 

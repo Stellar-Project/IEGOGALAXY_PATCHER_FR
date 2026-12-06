@@ -1,15 +1,25 @@
-# IEGO Galaxy Patcher FR — refonte Rust
+# IEGO Galaxy Patcher FR
 
-Version multiplateforme en **Rust + egui**, développée sur la branche `refonte-rust-egui`. L’interface utilise volontairement les contrôles standards d’egui : simple, lisible et sans habillage superflu.
+Patcher multiplateforme en Rust et egui pour installer la traduction française d’Inazuma Eleven GO Galaxy sur les émulateurs Citra/Azahar ou une carte SD préparée avec Luma3DS.
 
-Le projet sépare l’application, ses pages, les préférences et le moteur d’installation pour garder chaque partie compréhensible et testable.
+## Fonctionnalités
 
-Le moteur prend en charge les téléchargements HTTPS avec certificats vérifiés, reprise HTTP Range, SHA-256 obligatoire, taille d’archive plafonnée, pré-vérification de l’espace disque, extraction ZIP sécurisée, sauvegardes avec rétention configurable et restauration. Le profil SD installe `luma/titles/<TitleID>/Romfs`, tandis que les profils émulateur installent le dossier `Romfs` dans le dossier de mods.
+- installation pour Big Bang et Supernova ;
+- profils Citra, Azahar, carte SD 3DS et dossier personnalisé ;
+- téléchargement HTTPS avec reprise HTTP Range ;
+- manifeste officiel signé Ed25519 ;
+- SHA-256 obligatoire avant extraction ;
+- extraction ZIP sécurisée ;
+- sauvegardes avec rétention configurable ;
+- restauration de la dernière sauvegarde ;
+- thème système, sombre ou clair ;
+- journaux locaux ;
+- releases Windows, Linux et macOS via GitHub Actions.
 
 ## Prérequis
 
-- Rust stable et Cargo
-- Les dépendances natives nécessaires à `eframe` et `rfd` sur la distribution Linux utilisée
+- Rust stable et Cargo ;
+- sous Linux, les bibliothèques GTK/X11/Wayland nécessaires à `eframe` et `rfd`.
 
 ## Lancer en développement
 
@@ -21,49 +31,76 @@ cargo run
 
 ```sh
 cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo build --release --locked
 ```
 
-## Utilisation actuelle
+## Utilisation
 
-1. Choisir Big Bang ou Supernova et un profil Citra, Azahar, carte SD ou dossier personnalisé.
-2. Vérifier le dossier proposé et le corriger si nécessaire.
-3. Dans « Source et intégrité », vérifier l’URL HTTPS et renseigner le SHA-256 officiel du ZIP — le champ vide ou invalide bloque l’installation.
-4. Confirmer l’installation. Le patcher vérifie l’archive avant extraction et conserve une sauvegarde selon la rétention configurée.
+1. Choisir Big Bang ou Supernova.
+2. Choisir la destination : Citra, Azahar, carte SD ou dossier personnalisé.
+3. Vérifier l’URL et le SHA-256. Le manifeste officiel signé les remplit automatiquement quand il est disponible.
+4. Confirmer l’installation.
 
-Les paramètres sont conservés dans le dossier de configuration utilisateur du système. La sauvegarde la plus récente peut être restaurée depuis l’interface.
+Le patcher installe uniquement le dossier `Romfs` du jeu :
 
-## État et limites
+- émulateur : `<dossier de mods>/Romfs` ;
+- carte SD : `<racine SD>/luma/titles/<TitleID>/Romfs`.
 
-- Les URL par défaut reprennent celles publiées sur le site. Les SHA-256 sont publiés dans `https://download.iegogalaxy.fr/latest/patch/manifest.json` et `sha256sums.txt`.
-- Le catalogue distant des versions, sa signature Ed25519 et l’auto-update du patcher ne sont pas encore intégrés.
-- Les chemins Citra/Azahar sont des propositions selon le système ; vérifie-les avant la première installation.
-- La sortie du programme est native à l’OS hôte. Les formats d’installation, signatures et notarisation des releases seront ajoutés ensuite.
+Il ne modifie pas la ROM du jeu.
 
-La cible d’installation correspond au dossier de mods choisi par l’utilisateur (émulateur ou carte SD préparée pour Luma). Le programme ne modifie pas la ROM du jeu.
+## Manifeste de patch
 
-Le déploiement des archives et du manifeste est documenté dans [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md). Les releases multiplateformes et leurs checksums sont générés par GitHub Actions.
+Le manifeste officiel est publié sur le site de téléchargement et contient :
+
+- la version du patch ;
+- l’URL publique de l’archive ;
+- sa taille ;
+- son SHA-256.
+
+Il est signé Ed25519. Le patcher embarque uniquement la clé publique et refuse les métadonnées dont la signature est invalide.
+
+## Thèmes
+
+Dans les paramètres :
+
+- **Système** suit le thème clair ou sombre de Windows, Linux ou macOS ;
+- **Sombre** force le thème sombre ;
+- **Clair** force le thème clair.
+
+Le choix est conservé entre les lancements.
 
 ## Organisation du code
 
 ```text
 src/
-├── main.rs                 # Entrée minimale
-├── lib.rs                  # Démarrage de l’application
-├── app/
-│   ├── mod.rs              # État, navigation et tâches de fond
-│   ├── install_page.rs     # Écran d’installation
-│   ├── settings_page.rs   # Préférences
-│   ├── about_page.rs      # À propos
-│   └── components.rs      # Éléments UI partagés
-├── config.rs               # Préférences persistantes
+├── main.rs
+├── lib.rs
+├── manifest.rs             # Manifeste signé Ed25519
+├── config.rs               # Préférences et thème
 ├── logging.rs              # Journaux
-├── app/sdcard.rs           # Détection des cartes SD
+├── app/
+│   ├── mod.rs              # État et tâches de fond
+│   ├── install_page.rs     # Installation
+│   ├── settings_page.rs    # Paramètres
+│   ├── about_page.rs       # À propos
+│   ├── sdcard.rs           # Détection des cartes SD
+│   └── components.rs       # Composants UI
 └── installer/
-    ├── mod.rs              # Orchestration de l’installation
-    ├── download.rs         # Téléchargement HTTPS et SHA-256
-    ├── archive.rs          # Extraction et validation du ZIP
-    ├── backup.rs           # Sauvegardes et restauration
-    └── tests.rs            # Tests du moteur
+    ├── mod.rs              # Orchestration
+    ├── download.rs         # Téléchargement et SHA-256
+    ├── archive.rs          # Extraction ZIP
+    ├── backup.rs           # Sauvegardes
+    └── tests.rs            # Tests
 ```
+
+## Limites actuelles
+
+- les chemins proposés pour Citra et Azahar doivent être vérifiés selon la version de l’émulateur ;
+- les signatures des exécutables et la notarisation macOS restent à configurer ;
+- les anciens fichiers installés hors du dossier `Romfs` ne sont pas automatiquement nettoyés.
+
+## Licence
+
+Le projet est distribué sous licence GPL-3.0. Le patch de traduction reste la propriété de l’équipe IEGO Galaxy FR. Inazuma Eleven GO Galaxy appartient à Level-5.

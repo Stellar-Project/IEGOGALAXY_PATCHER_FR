@@ -4,6 +4,31 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::Game;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ThemeMode {
+    System,
+    Dark,
+    Light,
+}
+
+impl ThemeMode {
+    pub(crate) fn from_key(key: &str) -> Self {
+        match key {
+            "dark" => Self::Dark,
+            "light" => Self::Light,
+            _ => Self::System,
+        }
+    }
+
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Dark => "dark",
+            Self::Light => "light",
+        }
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(default)]
 pub(crate) struct AppSettings {
@@ -15,6 +40,7 @@ pub(crate) struct AppSettings {
     pub destination_kind: String,
     pub timeout_seconds: u64,
     pub backup_retention_count: usize,
+    pub theme_mode: String,
 }
 
 impl Default for AppSettings {
@@ -28,6 +54,7 @@ impl Default for AppSettings {
             destination_kind: "custom".to_owned(),
             timeout_seconds: 60,
             backup_retention_count: 3,
+            theme_mode: ThemeMode::System.key().to_owned(),
         }
     }
 }
