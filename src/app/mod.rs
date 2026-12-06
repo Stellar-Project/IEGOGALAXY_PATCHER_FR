@@ -225,6 +225,9 @@ impl PatcherApp {
         };
         app.push_log("Patcher démarré.");
         apply_theme(&cc.egui_ctx, app.theme_mode);
+        cc.egui_ctx
+            .send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         app.request_manifest();
         app
     }

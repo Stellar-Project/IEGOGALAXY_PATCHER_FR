@@ -27,6 +27,13 @@ Patcher multiplateforme en Rust et egui pour installer la traduction française 
 cargo run
 ```
 
+`cargo run` garde le terminal ouvert tant que l’application tourne. Pour lancer le patcher sans terminal sous Windows :
+
+```powershell
+cargo build --release
+Start-Process .\target\release\iego-galaxy-patcher.exe
+```
+
 ## Vérifier et compiler
 
 ```sh
