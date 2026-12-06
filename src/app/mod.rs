@@ -22,7 +22,7 @@ use jiff::Zoned;
 use crate::{
     config::{self, AppSettings},
     installer::{self, InstallLayout, InstallPhase, InstallProgress, InstallSpec},
-    logging,
+    logging, manifest,
 };
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -153,6 +153,7 @@ pub(crate) struct PatcherApp {
     is_restoring: bool,
     cancel_flag: Option<Arc<AtomicBool>>,
     receiver: Option<Receiver<WorkerMessage>>,
+    manifest_receiver: Option<Receiver<Result<manifest::PatchEntry, String>>>,
     install_confirmation: bool,
     restore_confirmation: bool,
     pub(super) last_error: Option<String>,
@@ -215,13 +216,52 @@ impl PatcherApp {
             is_restoring: false,
             cancel_flag: None,
             receiver: None,
+            manifest_receiver: None,
             install_confirmation: false,
             restore_confirmation: false,
             last_error: None,
             log_lines: VecDeque::new(),
         };
         app.push_log("Patcher démarré.");
+        app.request_manifest();
         app
+    }
+
+    fn request_manifest(&mut self) {
+        if self.manifest_receiver.is_some() {
+            return;
+        }
+        let game = self.game;
+        let (sender, receiver) = mpsc::channel();
+        self.manifest_receiver = Some(receiver);
+        self.status = "Chargement du manifeste signé…".to_owned();
+        thread::spawn(move || {
+            let _ = sender.send(manifest::fetch_patch(game.setting_key()));
+        });
+    }
+
+    fn update_manifest(&mut self) {
+        let Some(receiver) = self.manifest_receiver.as_ref() else {
+            return;
+        };
+        let message = receiver.try_recv().ok();
+        if let Some(result) = message {
+            self.manifest_receiver = None;
+            match result {
+                Ok(entry) => {
+                    self.patch_version = entry.version;
+                    self.download_url = entry.url;
+                    self.expected_sha256 = entry.sha256;
+                    self.status = "Manifeste signé chargé.".to_owned();
+                    self.push_log("Manifeste officiel vérifié et chargé.");
+                    self.persist_settings();
+                }
+                Err(error) => {
+                    self.status = format!("Manifeste non chargé : {error}");
+                    self.push_log(format!("Manifeste non chargé : {error}"));
+                }
+            }
+        }
     }
 
     pub(super) fn persist_settings(&self) {
@@ -584,6 +624,7 @@ impl PatcherApp {
 impl eframe::App for PatcherApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.update_worker();
+        self.update_manifest();
         if self.is_busy {
             ctx.request_repaint_after(Duration::from_millis(100));
         }

@@ -8,6 +8,7 @@ license = "GPL-3.0"
 [dependencies]
 directories = "6"
 eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 fs2 = "0.4"
 hex = "0.4"
 jiff = "0.2"

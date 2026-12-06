@@ -2,6 +2,7 @@ mod app;
 mod config;
 mod installer;
 mod logging;
+mod manifest;
 
 pub fn run() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
