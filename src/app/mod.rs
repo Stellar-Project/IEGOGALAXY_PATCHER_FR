@@ -1,6 +1,7 @@
 mod about_page;
 mod components;
 mod install_page;
+mod sdcard;
 mod settings_page;
 
 use std::{
@@ -464,8 +465,16 @@ impl PatcherApp {
             };
         }
         if kind == DestinationKind::SdCard {
-            self.destination.clear();
-            self.status = "Sélectionnez la racine de la carte SD.".to_owned();
+            let cards = sdcard::detect_sd_cards();
+            self.destination = match cards.as_slice() {
+                [card] => card.display().to_string(),
+                _ => String::new(),
+            };
+            self.status = match cards.len() {
+                0 => "Sélectionnez la racine de la carte SD.".to_owned(),
+                1 => format!("Carte SD détectée : {}", self.destination),
+                count => format!("{count} cartes SD détectées, sélectionnez-en une."),
+            };
         }
         self.persist_settings();
     }

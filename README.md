@@ -43,6 +43,8 @@ Les paramètres sont conservés dans le dossier de configuration utilisateur du 
 
 La cible d’installation correspond au dossier de mods choisi par l’utilisateur (émulateur ou carte SD préparée pour Luma). Le programme ne modifie pas la ROM du jeu.
 
+Le déploiement des archives et du manifeste est documenté dans [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md). Les releases multiplateformes et leurs checksums sont générés par GitHub Actions.
+
 ## Organisation du code
 
 ```text
@@ -57,6 +59,7 @@ src/
 │   └── components.rs      # Éléments UI partagés
 ├── config.rs               # Préférences persistantes
 ├── logging.rs              # Journaux
+├── app/sdcard.rs           # Détection des cartes SD
 └── installer/
     ├── mod.rs              # Orchestration de l’installation
     ├── download.rs         # Téléchargement HTTPS et SHA-256

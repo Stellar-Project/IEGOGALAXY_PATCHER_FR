@@ -1,0 +1,54 @@
+use std::path::{Path, PathBuf};
+
+#[cfg(not(windows))]
+use std::fs;
+
+pub(super) fn detect_sd_cards() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+
+    #[cfg(windows)]
+    for letter in b'D'..=b'Z' {
+        let root = PathBuf::from(format!(r"{}:\", letter as char));
+        if is_sd_root(&root) {
+            roots.push(root);
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    scan_directory(Path::new("/Volumes"), &mut roots);
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if let Ok(user) = std::env::var("USER") {
+            scan_directory(Path::new("/media").join(user), &mut roots);
+        }
+        scan_directory(Path::new("/run/media"), &mut roots);
+        scan_directory(Path::new("/mnt"), &mut roots);
+    }
+
+    roots.sort();
+    roots.dedup();
+    roots
+}
+
+#[cfg(not(windows))]
+fn scan_directory(parent: &Path, roots: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(parent) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if is_sd_root(&path) {
+            roots.push(path);
+        } else if path.is_dir() {
+            scan_directory(&path, roots);
+        }
+    }
+}
+
+fn is_sd_root(path: &Path) -> bool {
+    path.is_dir()
+        && (path.join("luma").is_dir()
+            || path.join("Nintendo 3DS").is_dir()
+            || path.join("Nintendo3DS").is_dir())
+}
