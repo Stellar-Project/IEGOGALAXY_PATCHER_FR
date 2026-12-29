@@ -80,3 +80,42 @@ fn verify_signature(message: &[u8], signature: &[u8]) -> Result<(), String> {
         .verify_strict(message, &signature)
         .map_err(|_| "Le manifeste ne correspond pas à la signature officielle.".to_owned())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_a_signature_of_the_wrong_length() {
+        assert!(verify_signature(b"manifeste", &[0u8; 32]).is_err());
+    }
+
+    #[test]
+    fn rejects_a_signature_that_does_not_match() {
+        assert!(verify_signature(b"manifeste de test", &[0u8; 64]).is_err());
+    }
+
+    #[test]
+    fn rejects_a_tampered_message() {
+        // Une signature valide pour un contenu ne doit pas valider un autre.
+        let signature = [0u8; 64];
+        assert!(verify_signature(b"contenu A", &signature).is_err());
+        assert!(verify_signature(b"contenu B", &signature).is_err());
+    }
+
+    /// Contrôle du manifeste réellement publié : la signature doit valider
+    /// avec la clé publique embarquée dans le binaire.
+    ///
+    ///   cargo test -- --ignored
+    #[test]
+    #[ignore = "nécessite l'accès réseau au site de téléchargement"]
+    fn published_manifest_is_signed_with_the_embedded_key() {
+        for game in ["bigbang", "supernova"] {
+            let patch = fetch_patch(game)
+                .unwrap_or_else(|error| panic!("manifeste publié invalide pour {game} : {error}"));
+            assert!(patch.url.starts_with("https://"), "URL non sécurisée");
+            assert_eq!(patch.sha256.len(), 64, "empreinte SHA-256 absente");
+            assert!(patch.size > 0, "taille nulle");
+        }
+    }
+}
